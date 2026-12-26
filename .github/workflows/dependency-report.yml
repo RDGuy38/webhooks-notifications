@@ -20,13 +20,11 @@ jobs:
           npm_config_fetch_retries: '1'
           npm_config_fund: 'false'
         run: |
-          npm pkg set 'dependencies.multer=^2.4.0' 'dependencies.node-notifier=^10.0.1' 'dependencies.express=^4.22.1'
+          node --check index.js
+          npm pkg delete dependencies.request
           npm install --package-lock-only --no-audit
-          npm update --package-lock-only --no-audit
-          npm audit fix --package-lock-only || true
           npm ci --no-audit
-          npm audit --json > /tmp/after.json || true
-          node -e "const a=require('/tmp/after.json'); console.log('REMAINING',a.metadata.vulnerabilities,Object.keys(a.vulnerabilities))"
+          npm audit || true
       - name: Commit only dependency files to the review branch
         env:
           GH_TOKEN: ${{ github.token }}
