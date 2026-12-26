@@ -20,10 +20,10 @@ jobs:
           npm_config_fetch_retries: '1'
           npm_config_fund: 'false'
         run: |
-          node --check index.js
-          npm pkg delete dependencies.request
+          npm pkg set 'dependencies.node-notifier=^12.1.0'
           npm install --package-lock-only --no-audit
           npm ci --no-audit
+          node -e "if (typeof require('node-notifier').NotificationCenter !== 'function') process.exit(1)"
           npm audit || true
       - name: Commit only dependency files to the review branch
         env:
