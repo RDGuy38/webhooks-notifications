@@ -1,0 +1,38 @@
+name: Verify security branch
+on:
+  push:
+    branches: [security/dependency-remediation-20261225]
+    paths: [.github/workflows/verify-security-branch.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci --ignore-scripts --no-audit
+          node --check index.js
+          node <<'JS'
+          const assert=require('node:assert/strict'), fs=require('node:fs'),vm=require('node:vm');
+          const keys=new (require('node:events').EventEmitter)(), notices=[], urls=[];
+          const server=require('express')(),listen=server.listen.bind(server);
+          let listener;
+          server.listen=()=>{listener=listen(0,'127.0.0.1')};
+          const mock={'node:https':{get(url){urls.push(url);return {on(){},setTimeout(){}}}},express:()=>server,multer:require('multer'),'node-notifier':{NotificationCenter:class{notify(n){notices.push(n)}}},mediakeys:{listen:()=>keys}};
+          vm.runInNewContext(fs.readFileSync('index.js','utf8'),{console,process:{env:{PLAYER:'local'}},require:k=>mock[k]});
+          listener.on('listening',async()=>{try{
+          for(const uuid of ['other','local']){
+          const data=new FormData();data.append('payload',JSON.stringify({Player:{uuid},event:'media.play',Metadata:{type:'track',title:uuid}}));
+          const res=await fetch('http://127.0.0.1:'+listener.address().port+'/',{method:'POST',body:data});assert.equal(res.status,200)}
+          assert.deepEqual(notices.map(n=>n.message),['local']);
+          for(const k of ['play','next','back'])keys.emit(k);
+          assert.deepEqual(urls.map(x=>x.split('/').pop()),['pause','skipNext','skipPrevious']);
+          }finally{listener.close()}});
+          JS
