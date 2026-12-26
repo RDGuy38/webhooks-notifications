@@ -7,6 +7,6 @@
     "express": "^4.22.1",
     "mediakeys": "^0.2.0",
     "multer": "^2.4.0",
-    "node-notifier": "^10.0.1"
+    "node-notifier": "^12.1.0"
   }
 }
