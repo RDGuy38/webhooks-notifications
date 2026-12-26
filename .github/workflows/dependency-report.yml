@@ -1,0 +1,40 @@
+name: Temporary dependency checks
+on:
+  push:
+    branches: [security/dependency-remediation-20261225]
+    paths: ['.github/workflows/dependency-report.yml']
+permissions:
+  contents: write
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/security/dependency-remediation-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve and check dependencies
+        env:
+          npm_config_ignore_scripts: 'true'
+          npm_config_fetch_retries: '1'
+          npm_config_fund: 'false'
+        run: |
+          npm pkg set 'dependencies.multer=^2.4.0' 'dependencies.node-notifier=^10.0.1' 'dependencies.express=^4.22.1'
+          npm install --package-lock-only --no-audit
+          npm update --package-lock-only --no-audit
+          npm audit fix --package-lock-only || true
+          npm ci --no-audit
+          npm audit --json > /tmp/after.json || true
+          node -e "const a=require('/tmp/after.json'); console.log('REMAINING',a.metadata.vulnerabilities,Object.keys(a.vulnerabilities))"
+      - name: Commit only dependency files to the review branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- package.json package-lock.json
+          git diff --cached --stat
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Resolve patched dependencies and refresh lockfiles'
+            gh auth setup-git
+            git push origin HEAD:refs/heads/security/dependency-remediation-20261225
+          fi
