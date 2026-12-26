@@ -4,11 +4,9 @@
   "private": true,
   "scripts": {},
   "dependencies": {
-    "express": "^4.14.0",
+    "express": "^4.22.1",
     "mediakeys": "^0.2.0",
-    "multer": "^1.2.1",
-    "node-notifier": "^4.6.1",
-    "request": "^2.79.0"
-  },
-  "devDependencies": {}
+    "multer": "^2.4.0",
+    "node-notifier": "^12.1.0"
+  }
 }

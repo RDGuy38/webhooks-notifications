@@ -1,5 +1,5 @@
 var express = require('express')
-  , request = require('request')
+  , https = require('node:https')
   , multer  = require('multer');
 
 const NotificationCenter = require('node-notifier').NotificationCenter;
@@ -14,7 +14,7 @@ app.post('/', upload.single('thumb'), function (req, res, next) {
   console.log('Got webhook for', payload.event);
 
   // If the right player is playing a track, display a notification.
-  if (payload.Player.uuid = process.env.PLAYER && payload.event == "media.play" && payload.Metadata.type == "track") {
+  if (process.env.PLAYER && payload.Player?.uuid === process.env.PLAYER && payload.event == "media.play" && payload.Metadata?.type == "track") {
     notifier.notify({
       title: payload.Metadata.grandparentTitle,
       subtitle: payload.Metadata.parentTitle,
@@ -40,23 +40,29 @@ var options = {
   }
 };
 
+function sendPlayback(url) {
+  const req = https.get(url, { headers: options.headers }, res => res.resume());
+  req.on('error', () => console.warn('Plex playback request failed'));
+  req.setTimeout(10000, () => req.destroy());
+}
+
 // Use the plex.tv endpoints to control the player. N.B. that this only
 // works with players which support the newer PubSub playback control.
 //
 mediakeys.on('play', function () {
   console.log('Media key: play/pause, sending ' + (isPlaying ? 'pause' : 'play'));
   options.url = 'https://plex.tv/player/playback/' + (isPlaying ? 'pause' : 'play');
-  request(options);
+  sendPlayback(options.url);
 })
 mediakeys.on('next', function () {
   console.log('Media key: next');
   options.url = 'https://plex.tv/player/playback/skipNext';
-  request(options);
+  sendPlayback(options.url);
 })
 mediakeys.on('back', function () {
   console.log('Media key: back');
   options.url = 'https://plex.tv/player/playback/skipPrevious';
-  request(options);
+  sendPlayback(options.url);
 })
 
 app.listen(10000);
